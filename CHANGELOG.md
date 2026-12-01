@@ -11,12 +11,11 @@ This project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html
 ### Compatible changes
 
 - Fix: Parsing a query now takes time linear in the query length. Long queries no longer take seconds to minutes to parse.
-- Malformed queries are now parsed by simpler rules. Well-formed queries (words, `"phrases"` and `field:values`, each optionally excluded with `-` and separated by whitespace) are parsed as before.
-  - Tokens must be separated by whitespace. A phrase or field value no longer ends at its closing quote: `"foo"bar` is the word `"foo"bar`, `a:"b"c:d` is the field `a` with the value `"b"c:d`. Removing a field token no longer joins the text around it (`foo x:"1"bar` was parsed as the field `x` and the word `foobar`).
-  - A minus only excludes at the start of a token. `a:-foo` is the field `a` with the value `-foo` (the minus was dropped), and `foo-x:1` is a word (it was the excluded field `x`).
-  - Text in a phrase is no longer parsed as a field: `"foo x:1"` is a phrase (it was the field `x` with the value `1"` and the word `"foo`).
-  - All Unicode whitespace separates tokens, including non-breaking spaces (U+00A0) and ideographic spaces (U+3000).
-  - Single quotes are not phrase delimiters. The README example suggested otherwise and has been fixed.
+- A minus only excludes a token at its start. `a:-foo` is now the field `a` with the value `-foo` (the minus was dropped), and `foo-x:1` is now a word (it was the excluded field `x`).
+- Text in a phrase is no longer parsed as a field: `"foo x:1"` is now a phrase.
+- Non-breaking spaces (U+00A0), ideographic spaces (U+3000) and other Unicode whitespace now separate tokens.
+- Queries that don't follow the documented syntax (e.g. tokens not separated by whitespace, or unbalanced quotes) may be parsed differently. They never raise an error.
+- README: Document the query syntax. Phrases are enclosed in double quotes, single quotes are ordinary characters.
 
 ## 1.0.1 2025-08-20
 

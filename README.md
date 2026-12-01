@@ -35,10 +35,17 @@ The following type of queries are supported:
 
 - `foo` (case-insensitive search for `foo` in developer-defined columns)
 - `foo bar` (rows must include both `foo` and `bar`)
-- `"foo bar"` (rows must include the phrase `"foo bar"`)
+- `"foo bar"` (rows must include the phrase `foo bar`)
 - `-bar` (rows must not include the word `bar`)
+- `-"foo bar"` (rows must not include the phrase `foo bar`)
 - `filetype:pdf` (developer-defined filter for file type)
+- `author:"Jane Doe"` (developer-defined filter with a phrase as its value)
+- `-filetype:pdf` (rows must not match the filter)
 - `some words "a phrase" filetype:pdf -excluded -"excluded  phrase" -filetype:pdf` (combination of the above)
+
+Words, phrases and filters are separated by whitespace. Phrases are enclosed in double quotes (single quotes are ordinary characters). A minus excludes a word, phrase or filter only at its start, so `foo-bar` is a single word and `filetype:-pdf` filters for the file type `-pdf`.
+
+Queries that don't follow this syntax, e.g. while the user is still typing, never raise an error. How they are parsed is not specified.
 
 
 ### Limitations

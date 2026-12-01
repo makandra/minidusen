@@ -16,6 +16,22 @@ describe Minidusen::Parser, 'query syntax' do
       end
     end
 
+    describe 'with queries that do not follow the documented syntax' do
+
+      before do
+        User.create!(name: 'Foo Bar', city: 'Foohausen', email: 'foo@bar.com')
+        Recipe.create!(name: 'Foo Bar', category: Recipe::Category.create!(name: 'Foo'))
+      end
+
+      ParserSyntaxExamples::MALFORMED_QUERIES.each do |input|
+        it "parses and searches #{input.inspect} without raising an error" do
+          expect(Minidusen::Parser.parse(input)).to be_a(Minidusen::Query)
+          expect { search_all_models(input) }.not_to raise_error
+        end
+      end
+
+    end
+
     describe 'with input that is not a String' do
 
       [nil, 1, 1.5, :foo, Object].each do |input|

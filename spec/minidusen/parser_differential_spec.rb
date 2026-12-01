@@ -4,7 +4,7 @@ describe Minidusen::Parser, 'compared to the reference implementation' do
   query_count = 5000
 
   word_characters = [*'a'..'z', *'A'..'Z', *'0'..'9', '_', '.', '/', '@', '%', "'", 'ä', 'é', '日', '👍']
-  phrase_characters = word_characters + [' ', ' ', '-', "\t", " "]
+  phrase_characters = word_characters + [' ', ' ', '-', "\t", "\u00A0"]
   separators = [' ', '  ', "\t", "\n", "\r\n"]
   field_names = ['a', 'city', 'file_type', 'Field2']
 
@@ -64,8 +64,10 @@ describe Minidusen::Parser, 'with arbitrary input' do
     'a', 'b', 'x', 'Z', '1', '9', '_', '.', '/', '@', "'",
     'foo', 'a:', 'x:', 'ab:', '-y:', 'a:"1"', '"x y"', '::',
     ' ', ' ', ' ', "\t", "\n", "\r\n",
-    'ä', 'é', '日', '👍', " ", "　", "​",
+    'ä', 'é', '日', '👍', "\u00A0", "\u3000", "\u200B",
+    'city:', 'email:', '-city:', '%', '\\',
   ]
+  search_every = 20
 
   def well_formed?(query)
     query.is_a?(Minidusen::Query) && query.all? do |token|
@@ -75,16 +77,23 @@ describe Minidusen::Parser, 'with arbitrary input' do
     end
   end
 
-  it "never raises and returns well-formed tokens for #{query_count} random queries (seed #{seed})" do
+  it "never raises and returns well-formed tokens for #{query_count} random queries, searching with every #{search_every}th (seed #{seed})" do
+    User.create!(name: 'Foo Bar', city: 'Foohausen', email: 'foo@bar.com')
+    Recipe.create!(name: 'Foo Bar', category: Recipe::Category.create!(name: 'Foo'))
     random = Random.new(seed)
     problems = []
 
-    query_count.times do
+    query_count.times do |index|
       input = Array.new(random.rand(0..30)) { pieces[random.rand(pieces.size)] }.join
       begin
         query = Minidusen::Parser.parse(input)
         unless well_formed?(query)
           problems << { input: input, tokens: query.map { |token| [token.field, token.value, token.exclude?, token.phrase?] } }
+        end
+        # We don't search for characters outside the Basic Multilingual Plane (like emoji). Our MySQL test
+        # connection uses MySQL's 3-byte utf8 charset (Gemika's default), which can't compare them.
+        if index % search_every == 0 && !input.match?(/[\u{10000}-\u{10FFFF}]/)
+          search_all_models(input)
         end
       rescue StandardError => e
         problems << { input: input, error: e }
