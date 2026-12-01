@@ -10,6 +10,8 @@ This project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html
 
 ### Compatible changes
 
+- Fix: Parsing a query now takes time linear in the query length. Long queries no longer take seconds to minutes to parse. The parser returns the same tokens as before.
+
 ## 1.0.1 2025-08-20
 
 ### Compatible changes
