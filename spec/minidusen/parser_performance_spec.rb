@@ -8,10 +8,8 @@ describe Minidusen::Parser, 'performance' do
     'many short words' => repeat('foo '),
     'many fields' => repeat('field:value '),
     'words, phrases and fields' => repeat('foo a:b "x y" -c:"d e" '),
-    'a long word followed by fields that join with it' => lambda { |bytes|
-      ('a' * (bytes / 2)) + repeat('-b-x:"1":"2"').call(bytes - bytes / 2)
-    },
-    'a word that grows with every removed field' => repeat('-x:"1"b'),
+    'phrases that are not closed or not followed by whitespace' => repeat('"foo bar"x a:"b c"d "e '),
+    'an unclosed quote followed by many words' => lambda { |bytes| '"' + repeat('foo ').call(bytes - 1) },
   }
 
   # Returns the fastest of a few runs to reduce noise

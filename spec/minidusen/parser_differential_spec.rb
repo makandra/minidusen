@@ -1,17 +1,12 @@
 describe Minidusen::Parser, 'compared to the reference implementation' do
 
   seed = 20261201
-  random_query_count = 5000
+  query_count = 5000
 
-  # Pieces for random queries. Quotes, minus signs, colons and whitespace are repeated
-  # to make the interesting combinations more likely.
-  random_query_pieces = [
-    '"', '"', '"', '-', '-', '-', ':', ':', ':',
-    'a', 'b', 'x', 'Z', '1', '9', '_', '.', '/', '@', "'",
-    'foo', 'a:', 'x:', 'ab:', '-y:', 'a:"1"', '"x y"', '::',
-    ' ', ' ', ' ', "\t", "\n", "\r\n",
-    'ä', 'é', '日', '👍', " ", "　",
-  ]
+  word_characters = [*'a'..'z', *'A'..'Z', *'0'..'9', '_', '.', '/', '@', '%', "'", 'ä', 'é', '日', '👍']
+  phrase_characters = word_characters + [' ', ' ', '-', "\t", " "]
+  separators = [' ', '  ', "\t", "\n", "\r\n"]
+  field_names = ['a', 'city', 'file_type', 'Field2']
 
   def tokens(parser, input)
     parser.parse(input).map do |token|
@@ -31,21 +26,72 @@ describe Minidusen::Parser, 'compared to the reference implementation' do
     end
   end
 
-  it 'returns the same tokens for all characterization examples' do
-    expect(differences(ParserSyntaxExamples.inputs)).to eq([])
-  end
-
   it 'returns the same results for input that is not a String' do
     inputs = [nil, 1, :foo, [], ['a', 'b c', '-d'], ['a', 1], "a\xFFb".dup.force_encoding('UTF-8'), "a\xFFb".b, 'Ärger'.encode('ISO-8859-1')]
     expect(differences(inputs)).to eq([])
   end
 
-  it "returns the same tokens for #{random_query_count} random queries (seed #{seed})" do
+  it "returns the same tokens for #{query_count} random well-formed queries (seed #{seed})" do
     random = Random.new(seed)
-    inputs = Array.new(random_query_count) do
-      Array.new(random.rand(0..30)) { random_query_pieces[random.rand(random_query_pieces.size)] }.join
+    pick = lambda { |choices| choices[random.rand(choices.size)] }
+    # A word may contain a minus, but must not begin with one
+    word = lambda { pick.call(word_characters) + Array.new(random.rand(0..6)) { pick.call(word_characters + ['-']) }.join }
+    phrase = lambda { '"' + Array.new(random.rand(1..8)) { pick.call(phrase_characters) }.join + '"' }
+    text = lambda { random.rand < 0.7 ? word.call : phrase.call }
+    field = lambda { pick.call(field_names) + ':' + text.call }
+    token = lambda { (random.rand < 0.3 ? '-' : '') + (random.rand < 0.3 ? field.call : text.call) }
+    separator = lambda { pick.call(separators) }
+
+    inputs = Array.new(query_count) do
+      query = Array.new(random.rand(0..10)) { token.call }.join(separator.call)
+      query = separator.call + query if random.rand < 0.2
+      query += separator.call if random.rand < 0.2
+      query
     end
+
     expect(differences(inputs)).to eq([])
+  end
+
+end
+
+describe Minidusen::Parser, 'with arbitrary input' do
+
+  seed = 20261201
+  query_count = 5000
+
+  pieces = [
+    '"', '"', '"', '-', '-', '-', ':', ':', ':',
+    'a', 'b', 'x', 'Z', '1', '9', '_', '.', '/', '@', "'",
+    'foo', 'a:', 'x:', 'ab:', '-y:', 'a:"1"', '"x y"', '::',
+    ' ', ' ', ' ', "\t", "\n", "\r\n",
+    'ä', 'é', '日', '👍', " ", "　", "​",
+  ]
+
+  def well_formed?(query)
+    query.is_a?(Minidusen::Query) && query.all? do |token|
+      (token.field == 'text' || token.field.match?(/\A\w+\z/)) &&
+        token.value.is_a?(String) && !token.value.empty? &&
+        [true, false].include?(token.exclude?) && [true, false].include?(token.phrase?)
+    end
+  end
+
+  it "never raises and returns well-formed tokens for #{query_count} random queries (seed #{seed})" do
+    random = Random.new(seed)
+    problems = []
+
+    query_count.times do
+      input = Array.new(random.rand(0..30)) { pieces[random.rand(pieces.size)] }.join
+      begin
+        query = Minidusen::Parser.parse(input)
+        unless well_formed?(query)
+          problems << { input: input, tokens: query.map { |token| [token.field, token.value, token.exclude?, token.phrase?] } }
+        end
+      rescue StandardError => e
+        problems << { input: input, error: e }
+      end
+    end
+
+    expect(problems).to eq([])
   end
 
 end

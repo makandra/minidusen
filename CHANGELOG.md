@@ -10,7 +10,13 @@ This project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html
 
 ### Compatible changes
 
-- Fix: Parsing a query now takes time linear in the query length. Long queries no longer take seconds to minutes to parse. The parser returns the same tokens as before.
+- Fix: Parsing a query now takes time linear in the query length. Long queries no longer take seconds to minutes to parse.
+- Malformed queries are now parsed by simpler rules. Well-formed queries (words, `"phrases"` and `field:values`, each optionally excluded with `-` and separated by whitespace) are parsed as before.
+  - Tokens must be separated by whitespace. A phrase or field value no longer ends at its closing quote: `"foo"bar` is the word `"foo"bar`, `a:"b"c:d` is the field `a` with the value `"b"c:d`. Removing a field token no longer joins the text around it (`foo x:"1"bar` was parsed as the field `x` and the word `foobar`).
+  - A minus only excludes at the start of a token. `a:-foo` is the field `a` with the value `-foo` (the minus was dropped), and `foo-x:1` is a word (it was the excluded field `x`).
+  - Text in a phrase is no longer parsed as a field: `"foo x:1"` is a phrase (it was the field `x` with the value `1"` and the word `"foo`).
+  - All Unicode whitespace separates tokens, including non-breaking spaces (U+00A0) and ideographic spaces (U+3000).
+  - Single quotes are not phrase delimiters. The README example suggested otherwise and has been fixed.
 
 ## 1.0.1 2025-08-20
 

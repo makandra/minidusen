@@ -2,11 +2,12 @@
 #
 # Each token is written as [field, value, exclude?, phrase?], in the order of Query#tokens.
 #
-# These examples pin down the existing query syntax, including some surprising edge cases.
-# Changes to the parser must not change any of these results unless the change is intended.
+# These examples specify the query syntax, including malformed queries.
 module ParserSyntaxExamples
 
   GROUPS = {
+    # Tokens are separated by whitespace. A word may contain any character except whitespace.
+    # Single quotes are ordinary characters.
     'words' => {
       'foo' => [['text', 'foo', false, false]],
       'foo bar' => [['text', 'foo', false, false], ['text', 'bar', false, false]],
@@ -31,8 +32,8 @@ module ParserSyntaxExamples
       "it's C++ #tag $100 (foo) foo,bar a&b x=y *" => [['text', "it's", false, false], ['text', 'C++', false, false], ['text', '#tag', false, false], ['text', '$100', false, false], ['text', '(foo)', false, false], ['text', 'foo,bar', false, false], ['text', 'a&b', false, false], ['text', 'x=y', false, false], ['text', '*', false, false]],
       "'a phrase'" => [['text', "'a", false, false], ['text', "phrase'", false, false]],
     },
-    # Only double quotes delimit phrases. A quote only starts a phrase at the beginning of a token
-    # (or after its minus sign), and only if it is closed and not empty.
+    # A phrase is enclosed in double quotes and may contain whitespace. Its closing quote must end
+    # the token, otherwise the token is a word. An empty phrase ("") and an unclosed quote are words.
     'phrases' => {
       '"foo bar"' => [['text', 'foo bar', false, true]],
       '"foo"' => [['text', 'foo', false, true]],
@@ -54,17 +55,24 @@ module ParserSyntaxExamples
       '""""' => [['text', '""""', false, false]],
       'foo"bar baz"' => [['text', 'foo"bar', false, false], ['text', 'baz"', false, false]],
       'foo"bar"' => [['text', 'foo"bar"', false, false]],
-      '"foo"bar' => [['text', 'foo', false, true], ['text', 'bar', false, false]],
-      '"a""b"' => [['text', 'a', false, true], ['text', 'b', false, true]],
+      '"foo"bar' => [['text', '"foo"bar', false, false]],
+      '"a""b"' => [['text', '"a""b"', false, false]],
       '"a" "b c"' => [['text', 'a', false, true], ['text', 'b c', false, true]],
       '"a" "b" "c"' => [['text', 'a', false, true], ['text', 'b', false, true], ['text', 'c', false, true]],
       '"foo bar' => [['text', '"foo', false, false], ['text', 'bar', false, false]],
       'foo"' => [['text', 'foo"', false, false]],
       'foo "bar' => [['text', 'foo', false, false], ['text', '"bar', false, false]],
       '"foo bar" baz"' => [['text', 'foo bar', false, true], ['text', 'baz"', false, false]],
-      '"foo "bar" baz"' => [['text', 'foo ', false, true], ['text', 'bar"', false, false], ['text', 'baz"', false, false]],
+      '"foo "bar" baz"' => [['text', '"foo', false, false], ['text', 'bar', false, true], ['text', 'baz"', false, false]],
+      '"foo bar"baz' => [['text', '"foo', false, false], ['text', 'bar"baz', false, false]],
+      'foo "bar baz"qux' => [['text', 'foo', false, false], ['text', '"bar', false, false], ['text', 'baz"qux', false, false]],
+      '"foo x:1"' => [['text', 'foo x:1', false, true]],
+      '"a -b:c"' => [['text', 'a -b:c', false, true]],
+      '"x:1"' => [['text', 'x:1', false, true]],
+      '-"foo x:1"' => [['text', 'foo x:1', true, true]],
     },
-    # A minus sign only negates at the beginning of a token, and only if something follows it.
+    # A minus at the start of a token excludes it, if something follows the minus.
+    # A minus anywhere else is an ordinary character.
     'negation' => {
       '-foo' => [['text', 'foo', true, false]],
       '-"foo bar"' => [['text', 'foo bar', true, true]],
@@ -81,16 +89,20 @@ module ParserSyntaxExamples
       '---' => [['text', '--', true, false]],
       '-"foo' => [['text', '"foo', true, false]],
       '-""' => [['text', '""', true, false]],
-      '-"a"b' => [['text', 'a', true, true], ['text', 'b', false, false]],
-      '-"a"-b' => [['text', 'a', true, true], ['text', 'b', true, false]],
+      '-"a"b' => [['text', '"a"b', true, false]],
+      '-"a"-b' => [['text', '"a"-b', true, false]],
       '-foo"bar baz"' => [['text', 'foo"bar', true, false], ['text', 'baz"', false, false]],
       'foo-' => [['text', 'foo-', false, false]],
       'foo-bar-' => [['text', 'foo-bar-', false, false]],
+      '-a:foo' => [['a', 'foo', true, false]],
+      '-a:-foo' => [['a', '-foo', true, false]],
+      '-a:' => [['text', 'a:', true, false]],
+      '-:' => [['text', ':', true, false]],
+      '-a::b' => [['text', 'a::b', true, false]],
     },
-    # A field name is made of ASCII word characters ([a-zA-Z0-9_]) and must stand at the beginning of the
-    # string or a line, or follow whitespace or a minus sign. The minus sign excludes the field, even
-    # inside a word ("foo-x:1"). A minus sign at the start of the value is dropped ("a:-foo").
-    # Field tokens are extracted before all text tokens.
+    # A field token is a name of ASCII word characters ([a-zA-Z0-9_]), a colon and a value. The value is
+    # a word or a phrase. It must not be empty or begin with a colon; otherwise the token is a word.
+    # Field tokens come before all text tokens.
     'fields' => {
       'field:value' => [['field', 'value', false, false]],
       'field:"quoted value"' => [['field', 'quoted value', false, true]],
@@ -132,22 +144,27 @@ module ParserSyntaxExamples
       'a::' => [['text', 'a::', false, false]],
       'a:::b' => [['text', 'a:::b', false, false]],
       'x:: y:1' => [['y', '1', false, false], ['text', 'x::', false, false]],
-      'a:-foo' => [['a', 'foo', false, false]],
-      'a:-"x y"' => [['a', 'x y', false, true]],
+      'a:-foo' => [['a', '-foo', false, false]],
+      'a:-"x y"' => [['a', '-"x', false, false], ['text', 'y"', false, false]],
       'a:-' => [['a', '-', false, false]],
-      'a:--b' => [['a', '-b', false, false]],
+      'a:--b' => [['a', '--b', false, false]],
       'a:b"x y"' => [['a', 'b"x', false, false], ['text', 'y"', false, false]],
-      '--x:1' => [['x', '1', true, false], ['text', '-', false, false]],
+      '--x:1' => [['text', '-x:1', true, false]],
       '- x:1' => [['x', '1', false, false], ['text', '-', false, false]],
-      'x-y:1' => [['y', '1', true, false], ['text', 'x', false, false]],
-      'foo-x:1' => [['x', '1', true, false], ['text', 'foo', false, false]],
+      'x-y:1' => [['text', 'x-y:1', false, false]],
+      'foo-x:1' => [['text', 'foo-x:1', false, false]],
       'foo_x:1' => [['foo_x', '1', false, false]],
       'foo.x:1' => [['text', 'foo.x:1', false, false]],
       'foo/x:1' => [['text', 'foo/x:1', false, false]],
       'foo"x:1' => [['text', 'foo"x:1', false, false]],
-      '"x":1' => [['text', 'x', false, true], ['text', ':1', false, false]],
-      '-"x":1' => [['text', 'x', true, true], ['text', ':1', false, false]],
+      '"x":1' => [['text', '"x":1', false, false]],
+      '-"x":1' => [['text', '"x":1', true, false]],
       'deploy:rollback' => [['deploy', 'rollback', false, false]],
+      'a:"x y"' => [['a', 'x y', false, true]],
+      '-a:"x y"' => [['a', 'x y', true, true]],
+      'a:"foo bar"x' => [['a', '"foo', false, false], ['text', 'bar"x', false, false]],
+      'a:"x"y' => [['a', '"x"y', false, false]],
+      'a:x"y z"' => [['a', 'x"y', false, false], ['text', 'z"', false, false]],
     },
     'fields mixed with words and phrases' => {
       'a:b foo' => [['a', 'b', false, false], ['text', 'foo', false, false]],
@@ -163,7 +180,7 @@ module ParserSyntaxExamples
       'fieldname:fieldvalue word "a phrase" "deploy:rollback" -"db:seed"' => [['fieldname', 'fieldvalue', false, false], ['text', 'word', false, false], ['text', 'a phrase', false, true], ['text', 'deploy:rollback', false, true], ['text', 'db:seed', true, true]],
       "some words 'a phrase' filetype:pdf -excluded -'excluded  phrase' -filetype:pdf" => [['filetype', 'pdf', false, false], ['filetype', 'pdf', true, false], ['text', 'some', false, false], ['text', 'words', false, false], ['text', "'a", false, false], ['text', "phrase'", false, false], ['text', 'excluded', true, false], ['text', "'excluded", true, false], ['text', "phrase'", false, false]],
     },
-    # Only ASCII whitespace separates tokens. Non-breaking and ideographic spaces are part of a word.
+    # All Unicode whitespace separates tokens, including non-breaking and ideographic spaces.
     'whitespace' => {
       '' => [],
       ' ' => [],
@@ -180,10 +197,15 @@ module ParserSyntaxExamples
       "\nfoo\n" => [['text', 'foo', false, false]],
       "foo\vbar" => [['text', 'foo', false, false], ['text', 'bar', false, false]],
       "foo\fbar" => [['text', 'foo', false, false], ['text', 'bar', false, false]],
-      "foo\u00A0bar" => [['text', "foo\u00A0bar", false, false]],
-      "\u00A0foo" => [['text', "\u00A0foo", false, false]],
-      "\u00A0" => [['text', "\u00A0", false, false]],
-      "foo\u3000bar" => [['text', "foo\u3000bar", false, false]],
+      "foo\u00A0bar" => [['text', 'foo', false, false], ['text', 'bar', false, false]],
+      "\u00A0foo" => [['text', 'foo', false, false]],
+      "\u00A0" => [],
+      "foo\u3000bar" => [['text', 'foo', false, false], ['text', 'bar', false, false]],
+      "foo\u2003bar" => [['text', 'foo', false, false], ['text', 'bar', false, false]],
+      "foo\u200Bbar" => [['text', "foo\u200Bbar", false, false]],
+      "a\u00A0b:c" => [['b', 'c', false, false], ['text', 'a', false, false]],
+      "\"a\u00A0b\"" => [['text', "a\u00A0b", false, true]],
+      "-\u00A0foo" => [['text', '-', false, false], ['text', 'foo', false, false]],
       "a\nb:c" => [['b', 'c', false, false], ['text', 'a', false, false]],
       "a\n-b:c" => [['b', 'c', true, false], ['text', 'a', false, false]],
       "a\tb:c" => [['b', 'c', false, false], ['text', 'a', false, false]],
@@ -193,42 +215,40 @@ module ParserSyntaxExamples
       "x:\"a\nb\"" => [['x', "a\nb", false, true]],
       'x: y:1' => [['y', '1', false, false], ['text', 'x:', false, false]],
     },
-    # The parser removes one field token after the other from the query string (together with one
-    # whitespace character before it) and then splits the remaining string into text tokens.
-    # When a field value ends with a closing quote, the removal can join the text before and after it
-    # into a new word or field token.
-    'removing a field token changes what follows it' => {
-      'a:"b"c:d' => [['a', 'b', false, true], ['c', 'd', false, false]],
-      'a:"b"-c:d' => [['a', 'b', false, true], ['c', 'd', true, false]],
-      'a:"b":c' => [['a', 'b', false, true], ['text', ':c', false, false]],
-      'a:"b"::c' => [['a', 'b', false, true], ['text', '::c', false, false]],
-      'x:"1"y' => [['x', '1', false, true], ['text', 'y', false, false]],
-      '-x:"1"-y' => [['x', '1', true, true], ['text', 'y', true, false]],
-      'x:"1""y"' => [['x', '1', false, true], ['text', 'y', false, true]],
-      'x:"1"""' => [['x', '1', false, true], ['text', '""', false, false]],
-      'x:"1"" y"' => [['x', '1', false, true], ['text', ' y', false, true]],
-      'x:"1"x:2' => [['x', '1', false, true], ['x', '2', false, false]],
-      'a:"1"b:"2"' => [['a', '1', false, true], ['b', '2', false, true]],
-      'a:"1"b:"2"c:"3"d' => [['a', '1', false, true], ['b', '2', false, true], ['c', '3', false, true], ['text', 'd', false, false]],
-      '-a:"1"b' => [['a', '1', true, true], ['text', 'b', false, false]],
+    # Each whitespace-separated piece is a token on its own. A field value or phrase does not end
+    # before the next whitespace, and nothing is joined when a token is taken out.
+    'tokens must be separated by whitespace' => {
+      'a:"b"c:d' => [['a', '"b"c:d', false, false]],
+      'a:"b"-c:d' => [['a', '"b"-c:d', false, false]],
+      'a:"b":c' => [['a', '"b":c', false, false]],
+      'a:"b"::c' => [['a', '"b"::c', false, false]],
+      'x:"1"y' => [['x', '"1"y', false, false]],
+      '-x:"1"-y' => [['x', '"1"-y', true, false]],
+      'x:"1""y"' => [['x', '"1""y"', false, false]],
+      'x:"1"""' => [['x', '"1"""', false, false]],
+      'x:"1"" y"' => [['x', '"1""', false, false], ['text', 'y"', false, false]],
+      'x:"1"x:2' => [['x', '"1"x:2', false, false]],
+      'a:"1"b:"2"' => [['a', '"1"b:"2"', false, false]],
+      'a:"1"b:"2"c:"3"d' => [['a', '"1"b:"2"c:"3"d', false, false]],
+      '-a:"1"b' => [['a', '"1"b', true, false]],
       'a b:"1" c' => [['b', '1', false, true], ['text', 'a', false, false], ['text', 'c', false, false]],
-      'a:"b c":d' => [['a', 'b c', false, true], ['text', ':d', false, false]],
-      'x:"1"-y:2' => [['x', '1', false, true], ['y', '2', true, false]],
-      'foo x:"1"bar' => [['x', '1', false, true], ['text', 'foobar', false, false]],
-      'foo x:"1"-bar' => [['x', '1', false, true], ['text', 'foo-bar', false, false]],
-      'foo -x:"1"bar' => [['x', '1', true, true], ['text', 'foo', false, false], ['text', 'bar', false, false]],
-      'foo-x:"1":bar' => [['x', '1', true, true], ['foo', 'bar', false, false]],
-      'foo-x:"1"bar:baz' => [['x', '1', true, true], ['foobar', 'baz', false, false]],
-      'foo: x:"1"bar' => [['x', '1', false, true], ['foo', 'bar', false, false]],
-      'ab x:"1":c' => [['x', '1', false, true], ['ab', 'c', false, false]],
-      'ab x:"1":"c d"' => [['x', '1', false, true], ['ab', 'c d', false, true]],
-      'a -x:"1"b:c' => [['x', '1', true, true], ['b', 'c', false, false], ['text', 'a', false, false]],
-      'a-x:"1"-y:"2":z' => [['x', '1', true, true], ['y', '2', true, true], ['a', 'z', false, false]],
-      'a-b-x:"1":"2"' => [['x', '1', true, true], ['b', '2', true, true], ['text', 'a', false, false]],
-      'pre-a:"1"b:"2"c:d' => [['a', '1', true, true], ['preb', '2', false, true], ['c', 'd', false, false]],
-      'k-a:"1":"2":"3"' => [['a', '1', true, true], ['k', '2', false, true], ['text', ':"3"', false, false]],
-      "a\nx:\"1\"b:c" => [['x', '1', false, true], ['ab', 'c', false, false]],
-      "a\n-x:\"1\"b:c" => [['x', '1', true, true], ['b', 'c', false, false], ['text', 'a', false, false]],
+      'a:"b c":d' => [['a', '"b', false, false], ['text', 'c":d', false, false]],
+      'x:"1"-y:2' => [['x', '"1"-y:2', false, false]],
+      'foo x:"1"bar' => [['x', '"1"bar', false, false], ['text', 'foo', false, false]],
+      'foo x:"1"-bar' => [['x', '"1"-bar', false, false], ['text', 'foo', false, false]],
+      'foo -x:"1"bar' => [['x', '"1"bar', true, false], ['text', 'foo', false, false]],
+      'foo-x:"1":bar' => [['text', 'foo-x:"1":bar', false, false]],
+      'foo-x:"1"bar:baz' => [['text', 'foo-x:"1"bar:baz', false, false]],
+      'foo: x:"1"bar' => [['x', '"1"bar', false, false], ['text', 'foo:', false, false]],
+      'ab x:"1":c' => [['x', '"1":c', false, false], ['text', 'ab', false, false]],
+      'ab x:"1":"c d"' => [['x', '"1":"c', false, false], ['text', 'ab', false, false], ['text', 'd"', false, false]],
+      'a -x:"1"b:c' => [['x', '"1"b:c', true, false], ['text', 'a', false, false]],
+      'a-x:"1"-y:"2":z' => [['text', 'a-x:"1"-y:"2":z', false, false]],
+      'a-b-x:"1":"2"' => [['text', 'a-b-x:"1":"2"', false, false]],
+      'pre-a:"1"b:"2"c:d' => [['text', 'pre-a:"1"b:"2"c:d', false, false]],
+      'k-a:"1":"2":"3"' => [['text', 'k-a:"1":"2":"3"', false, false]],
+      "a\nx:\"1\"b:c" => [['x', '"1"b:c', false, false], ['text', 'a', false, false]],
+      "a\n-x:\"1\"b:c" => [['x', '"1"b:c', true, false], ['text', 'a', false, false]],
       "x:\"1\"\nb:c" => [['x', '1', false, true], ['b', 'c', false, false]],
     },
   }

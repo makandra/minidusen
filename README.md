@@ -38,7 +38,7 @@ The following type of queries are supported:
 - `"foo bar"` (rows must include the phrase `"foo bar"`)
 - `-bar` (rows must not include the word `bar`)
 - `filetype:pdf` (developer-defined filter for file type)
-- `some words 'a phrase' filetype:pdf -excluded -'excluded  phrase' -filetype:pdf` (combination of the above)
+- `some words "a phrase" filetype:pdf -excluded -"excluded  phrase" -filetype:pdf` (combination of the above)
 
 
 ### Limitations

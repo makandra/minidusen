@@ -160,13 +160,20 @@ describe Minidusen::Parser, 'query syntax' do
       ])
     end
 
-    it 'does not treat single quotes as phrase delimiters, although the README example uses them' do
-      query = "some words 'a phrase' filetype:pdf -excluded -'excluded  phrase' -filetype:pdf"
+    it 'parses the combined example' do
+      query = 'some words "a phrase" filetype:pdf -excluded -"excluded  phrase" -filetype:pdf'
       expect(condensed_tuples(query)).to eq([
         ['filetype', 'pdf', false],
         ['filetype', 'pdf', true],
-        ['text', ['some', 'words', "'a", "phrase'", "phrase'"], false],
-        ['text', ['excluded', "'excluded"], true],
+        ['text', ['some', 'words', 'a phrase'], false],
+        ['text', ['excluded', 'excluded  phrase'], true],
+      ])
+    end
+
+    it 'does not treat single quotes as phrase delimiters' do
+      expect(condensed_tuples("'a phrase' -'excluded phrase'")).to eq([
+        ['text', ["'a", "phrase'", "phrase'"], false],
+        ['text', ["'excluded"], true],
       ])
     end
 
