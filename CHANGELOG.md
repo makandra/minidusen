@@ -8,6 +8,16 @@ This project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html
 
 ### Breaking changes
 
+-
+
+### Compatible changes
+
+-
+
+## 1.1.0 2026-12-03
+
+### Breaking changes
+
 - Queries longer than 128 characters now raise `Minidusen::QuerySizeExceeded`. A long query could keep the database busy for a long time. You can change the limit with `Minidusen.max_query_size`, or cut longer queries with `Minidusen.on_query_size_exceeded = :truncate`. See the README.
 - A minus only excludes a token at its start. `a:-foo` is now the field `a` with the value `-foo` (the minus was dropped), and `foo-x:1` is now a word (it was the excluded field `x`).
 - Text in a phrase is no longer parsed as a field: `"foo x:1"` is now a phrase.
