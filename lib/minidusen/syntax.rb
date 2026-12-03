@@ -18,6 +18,8 @@ module Minidusen
       if query.exclude.any?
         matches = append_excludes(instance, matches, query.exclude)
       end
+      # A blank query applies no filter. Return a scope even when root_scope is a model class.
+      matches = matches.scoped if matches.is_a?(Class)
       matches
     end
 

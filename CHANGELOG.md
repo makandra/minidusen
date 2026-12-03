@@ -17,6 +17,7 @@ This project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html
 - Text in a phrase is no longer parsed as a field: `"foo x:1"` is now a phrase.
 - Non-breaking spaces (U+00A0), ideographic spaces (U+3000) and other Unicode whitespace now separate tokens.
 - Queries that don't follow the documented syntax (e.g. tokens not separated by whitespace, or unbalanced quotes) may be parsed differently. They never raise an error.
+- Fix: Filtering a model class with a blank query now returns a scope instead of the class.
 - Fix: Queries with null characters no longer raise an error on PostgreSQL. Null characters are removed before parsing.
 - README: Document the query syntax. Phrases are enclosed in double quotes, single quotes are ordinary characters.
 

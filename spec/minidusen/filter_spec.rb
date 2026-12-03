@@ -188,6 +188,13 @@ describe Minidusen::Filter do
         user_filter.filter(User, '').scoped.to_a.should == [match]
       end
 
+      it 'returns a scope when given a model class' do
+        match = User.create!
+        result = user_filter.filter(User, '')
+        result.should be_a(ActiveRecord::Relation)
+        result.to_a.should == [match]
+      end
+
       it 'respects an existing scope chain' do
         match = User.create!(:name => 'Abraham')
         no_match = User.create!(:name => 'Elizabath')
