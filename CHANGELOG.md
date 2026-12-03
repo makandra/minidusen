@@ -9,16 +9,17 @@ This project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html
 ### Breaking changes
 
 - Queries longer than 128 characters now raise `Minidusen::QuerySizeExceeded`. A long query could keep the database busy for a long time. You can change the limit with `Minidusen.max_query_size`, or cut longer queries with `Minidusen.on_query_size_exceeded = :truncate`. See the README.
-
-### Compatible changes
-
-- Fix: Parsing a query now takes time linear in the query length. Long queries no longer take seconds to minutes to parse.
 - A minus only excludes a token at its start. `a:-foo` is now the field `a` with the value `-foo` (the minus was dropped), and `foo-x:1` is now a word (it was the excluded field `x`).
 - Text in a phrase is no longer parsed as a field: `"foo x:1"` is now a phrase.
 - Non-breaking spaces (U+00A0), ideographic spaces (U+3000) and other Unicode whitespace now separate tokens.
 - Queries that don't follow the documented syntax (e.g. tokens not separated by whitespace, or unbalanced quotes) may be parsed differently. They never raise an error.
+
+### Compatible changes
+
+- Fix: Parsing a query now takes time linear in the query length. Long queries no longer take seconds to minutes to parse.
 - Fix: Filtering a model class with a blank query now returns a scope instead of the class.
 - Fix: Queries with null characters no longer raise an error on PostgreSQL. Null characters are removed before parsing.
+- Fix: Queries given as an `ActiveSupport::SafeBuffer` are now parsed. Before, all their tokens had empty values.
 - README: Document the query syntax. Phrases are enclosed in double quotes, single quotes are ordinary characters.
 
 ## 1.0.1 2025-08-20

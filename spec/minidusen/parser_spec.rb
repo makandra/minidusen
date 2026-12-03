@@ -88,6 +88,16 @@ describe Minidusen::Parser do
         query[0].value.should == 'word'
       end
 
+      it 'parses an ActiveSupport::SafeBuffer like a String' do
+        query = Minidusen::Parser.parse(ActiveSupport::SafeBuffer.new('foo -bar x:1 "a b"'))
+        query.map { |token| [token.field, token.value, token.exclude?] }.should == [
+          ['x', '1', false],
+          ['text', 'foo', false],
+          ['text', 'bar', true],
+          ['text', 'a b', false],
+        ]
+      end
+
     end
 
     describe 'when called with a Query' do
