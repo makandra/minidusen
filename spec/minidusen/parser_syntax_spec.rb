@@ -34,7 +34,7 @@ describe Minidusen::Parser, 'query syntax' do
 
     describe 'with input that is not a String' do
 
-      [nil, 1, 1.5, :foo, Object].each do |input|
+      [1, 1.5, :foo, Object].each do |input|
         it "raises CannotParse for #{input.inspect}" do
           expect { Minidusen::Parser.parse(input) }.to raise_error(Minidusen::Parser::CannotParse, "Cannot parse #{input.inspect}")
         end
@@ -47,6 +47,10 @@ describe Minidusen::Parser, 'query syntax' do
       it 'returns a given Query unchanged' do
         query = Minidusen::Query.new
         expect(Minidusen::Parser.parse(query)).to equal(query)
+      end
+
+      it 'returns an empty query for nil' do
+        expect(token_tuples(Minidusen::Parser.parse(nil))).to eq([])
       end
 
       it 'returns an empty query for an empty Array' do

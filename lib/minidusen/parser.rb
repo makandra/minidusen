@@ -20,6 +20,9 @@ module Minidusen
         case object
         when Query
           object
+        when nil
+          # E.g. a missing query param. Like a blank query, it filters nothing.
+          Query.new
         when String
           parse_string(object)
         when Array

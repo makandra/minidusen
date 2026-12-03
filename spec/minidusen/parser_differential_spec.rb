@@ -32,7 +32,7 @@ describe Minidusen::Parser, 'compared to the reference implementation' do
   end
 
   it 'returns the same results for input that is not a String' do
-    inputs = [nil, 1, :foo, [], ['a', 'b c', '-d'], ['a', 1], "a\xFFb".dup.force_encoding('UTF-8'), "a\xFFb".b, 'Ärger'.encode('ISO-8859-1')]
+    inputs = [1, :foo, [], ['a', 'b c', '-d'], ['a', 1], "a\xFFb".dup.force_encoding('UTF-8'), "a\xFFb".b, 'Ärger'.encode('ISO-8859-1')]
     expect(differences(inputs)).to eq([])
   end
 

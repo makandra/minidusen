@@ -188,6 +188,11 @@ describe Minidusen::Filter do
         user_filter.filter(User, '').scoped.to_a.should == [match]
       end
 
+      it 'returns all records when the query is nil' do
+        match = User.create!
+        user_filter.filter(User, nil).to_a.should == [match]
+      end
+
       it 'returns a scope when given a model class' do
         match = User.create!
         result = user_filter.filter(User, '')

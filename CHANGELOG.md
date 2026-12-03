@@ -30,6 +30,7 @@ This project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html
 - Fix: Filtering a model class with a blank query now returns a scope instead of the class.
 - Fix: Queries with null characters no longer raise an error on PostgreSQL. Null characters are removed before parsing. The strings of an array query are cleaned the same way, and lose invalid bytes like a query string.
 - Fix: Queries given as an `ActiveSupport::SafeBuffer` are now parsed. Before, all their tokens had empty values.
+- A `nil` query no longer raises `Minidusen::Parser::CannotParse`. Like a blank query, it filters nothing.
 - README: Document the query syntax. Phrases are enclosed in double quotes, single quotes are ordinary characters.
 
 ## 1.0.1 2025-08-20
