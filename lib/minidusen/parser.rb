@@ -33,6 +33,7 @@ module Minidusen
 
       def parse_string(string)
         string = string.encode('UTF-8', invalid: :replace, undef: :replace, replace: '')
+        string = remove_null_characters(string)
         field_tokens = []
         text_tokens = []
         string.scan(TOKEN_QUERY) do
@@ -49,9 +50,14 @@ module Minidusen
       def parse_array(array)
         tokens = array.map { |string|
           string.is_a?(String) or raise CannotParse, "Cannot parse an array of #{string.class}"
-          Token.new(:field => 'text', :value => string)
+          Token.new(:field => 'text', :value => remove_null_characters(string))
         }
         Query.new(tokens)
+      end
+
+      # PostgreSQL can't store or compare strings with null characters and raises an error.
+      def remove_null_characters(string)
+        string.delete("\0")
       end
 
     end

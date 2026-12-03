@@ -65,7 +65,7 @@ describe Minidusen::Parser, 'with arbitrary input' do
     'foo', 'a:', 'x:', 'ab:', '-y:', 'a:"1"', '"x y"', '::',
     ' ', ' ', ' ', "\t", "\n", "\r\n",
     'ä', 'é', '日', '👍', "\u00A0", "\u3000", "\u200B",
-    'city:', 'email:', '-city:', '%', '\\',
+    'city:', 'email:', '-city:', '%', '\\', "\0",
   ]
   search_every = 20
 

@@ -83,6 +83,16 @@ describe Minidusen::Parser, 'query syntax' do
         ])
       end
 
+      it 'removes null characters before parsing, which may join adjacent characters' do
+        expect(token_tuples(Minidusen::Parser.parse("a\0b x:\0y \0"))).to eq([
+          ['x', 'y', false, false],
+          ['text', 'ab', false, false],
+        ])
+        expect(token_tuples(Minidusen::Parser.parse(["a\0b"]))).to eq([
+          ['text', 'ab', false, false],
+        ])
+      end
+
       it 'removes non-ASCII bytes from a binary String' do
         input = "a\xFFb c:\xFF".b
         expect(token_tuples(Minidusen::Parser.parse(input))).to eq([

@@ -90,6 +90,12 @@ describe Minidusen::Filter do
       user_filter.filter(User, 'Baden-Baden').to_a.should == [match]
     end
 
+    it 'finds records when the query contains null characters' do
+      match = User.create!(:name => 'Abraham')
+      user_filter.filter(User, "Abra\0ham").to_a.should == [match]
+      user_filter.filter(User, ["Abra\0ham"]).to_a.should == [match]
+    end
+
     it 'should handle umlauts and special characters' do
       match = User.create!(:city => 'púlvérìsätëûr')
       user_filter.filter(User, 'púlvérìsätëûr').to_a.should == [match]
