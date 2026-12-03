@@ -1,5 +1,10 @@
 describe Minidusen::Parser, 'compared to the reference implementation' do
 
+  # The reference implementation has no size limit
+  around do |example|
+    with_minidusen_settings(max_query_size: nil) { example.run }
+  end
+
   seed = 20261201
   query_count = 5000
 
@@ -56,6 +61,11 @@ end
 
 describe Minidusen::Parser, 'with arbitrary input' do
 
+  # Search long queries in full
+  around do |example|
+    with_minidusen_settings(max_query_size: nil) { example.run }
+  end
+
   seed = 20261201
   query_count = 5000
 
@@ -97,6 +107,28 @@ describe Minidusen::Parser, 'with arbitrary input' do
         end
       rescue StandardError => e
         problems << { input: input, error: e }
+      end
+    end
+
+    expect(problems).to eq([])
+  end
+
+  it "never raises and returns well-formed tokens for #{query_count} random queries cut at a random size (seed #{seed})" do
+    random = Random.new(seed)
+    problems = []
+
+    query_count.times do
+      input = Array.new(random.rand(0..30)) { pieces[random.rand(pieces.size)] }.join
+      max_query_size = random.rand(0..input.size)
+      begin
+        with_minidusen_settings(max_query_size: max_query_size, on_query_size_exceeded: :truncate) do
+          query = Minidusen::Parser.parse(input)
+          unless well_formed?(query) && query.sum { |token| token.value.size } <= max_query_size
+            problems << { input: input, max_query_size: max_query_size, tokens: query.map { |token| [token.field, token.value, token.exclude?, token.phrase?] } }
+          end
+        end
+      rescue StandardError => e
+        problems << { input: input, max_query_size: max_query_size, error: e }
       end
     end
 

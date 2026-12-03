@@ -45,7 +45,7 @@ The following type of queries are supported:
 
 Words, phrases and filters are separated by whitespace. Phrases are enclosed in double quotes (single quotes are ordinary characters). A minus excludes a word, phrase or filter only at its start, so `foo-bar` is a single word and `filetype:-pdf` filters for the file type `-pdf`.
 
-Queries that don't follow this syntax, e.g. while the user is still typing, never raise an error. How they are parsed is not specified.
+Queries that don't follow this syntax, e.g. while the user is still typing, never raise an error. How they are parsed is not specified. Only queries longer than 128 characters raise an error by default, see [Long queries](#long-queries).
 
 
 ### Limitations
@@ -55,6 +55,21 @@ Since Minidusen doesn't use an index, it scales linearly with the amount of of t
 It's probably not a good idea to use Minidusen for hundreds of thousands of records, or for very long text columns. For this we recommend to use PostgreSQL with [pg_search](https://github.com/Casecommons/pg_search) or full-text databases like [Solr](https://github.com/sunspot/sunspot).
 
 Another limitation of Minidusen is that it only *filters*, but does not *rank*. A record either matches or not. Minidusen won't tell you if one record matches *better* than another record.
+
+
+### Long queries
+
+Every word in a query adds a condition that the database checks against every row. On PostgreSQL, long words are expensive, too. So a long query can keep your database busy for a long time.
+
+By default, Minidusen raises `Minidusen::QuerySizeExceeded` for queries longer than 128 characters. When you pass an array of strings, their characters count together. The limit applies to queries passed to a filter or to `Minidusen::Parser.parse`. When you call `where_like` yourself, limit its input yourself. To keep users from running into the error, you can set `maxlength="128"` on your search field.
+
+You can change the limit, or cut longer queries instead of raising an error:
+
+```ruby
+# config/initializers/minidusen.rb
+Minidusen.max_query_size = 256 # nil allows queries of any size
+Minidusen.on_query_size_exceeded = :truncate # the default is :error
+```
 
 
 Installation

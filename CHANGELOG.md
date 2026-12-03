@@ -8,6 +8,8 @@ This project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html
 
 ### Breaking changes
 
+- Queries longer than 128 characters now raise `Minidusen::QuerySizeExceeded`. A long query could keep the database busy for a long time. You can change the limit with `Minidusen.max_query_size`, or cut longer queries with `Minidusen.on_query_size_exceeded = :truncate`. See the README.
+
 ### Compatible changes
 
 - Fix: Parsing a query now takes time linear in the query length. Long queries no longer take seconds to minutes to parse.

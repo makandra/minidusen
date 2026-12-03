@@ -34,6 +34,7 @@ module Minidusen
       def parse_string(string)
         string = string.encode('UTF-8', invalid: :replace, undef: :replace, replace: '')
         string = remove_null_characters(string)
+        string = limit_size([string]).join
         field_tokens = []
         text_tokens = []
         string.scan(TOKEN_QUERY) do
@@ -48,11 +49,35 @@ module Minidusen
       end
 
       def parse_array(array)
-        tokens = array.map { |string|
+        strings = array.map { |string|
           string.is_a?(String) or raise CannotParse, "Cannot parse an array of #{string.class}"
-          Token.new(:field => 'text', :value => remove_null_characters(string))
+          remove_null_characters(string)
+        }
+        # An empty string would add a condition that matches everything, without counting towards the size
+        strings = strings.reject(&:empty?)
+        tokens = limit_size(strings).map { |string|
+          Token.new(:field => 'text', :value => string)
         }
         Query.new(tokens)
+      end
+
+      # The strings of a query count together. Truncating keeps the strings that fit,
+      # cuts the first string that doesn't fit and drops the rest.
+      def limit_size(strings)
+        max_size = Minidusen.max_query_size
+        size = strings.sum(&:size)
+        return strings if max_size.nil? || size <= max_size
+
+        if Minidusen.on_query_size_exceeded == :truncate
+          remaining = max_size
+          strings.map { |string|
+            string = string[0, remaining]
+            remaining -= string.size
+            string
+          }.reject(&:empty?)
+        else
+          raise QuerySizeExceeded, "Query has #{size} characters, but Minidusen.max_query_size is #{max_size}"
+        end
       end
 
       # PostgreSQL can't store or compare strings with null characters and raises an error.

@@ -1,5 +1,9 @@
 describe Minidusen::Parser, 'performance' do
 
+  around do |example|
+    with_minidusen_settings(max_query_size: nil) { example.run }
+  end
+
   def self.repeat(pattern)
     lambda { |bytes| (pattern * (bytes / pattern.bytesize + 1)).byteslice(0, bytes) }
   end
