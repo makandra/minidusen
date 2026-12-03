@@ -19,7 +19,7 @@ describe Minidusen::Parser, 'performance' do
   # Returns the fastest of a few runs to reduce noise
   def parse_time(query)
     GC.start
-    Array.new(3) {
+    Array.new(5) {
       started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       Minidusen::Parser.parse(query)
       Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at
@@ -34,10 +34,12 @@ describe Minidusen::Parser, 'performance' do
       end
 
       it 'takes time linear in the query length' do
-        small_time = parse_time(build_query.call(32 * 1024))
+        small_time = parse_time(build_query.call(8 * 1024))
         large_time = parse_time(build_query.call(128 * 1024))
-        # Allow for noise: 4 times the input may take up to 6 times as long, or up to 0.25 seconds
-        expect(large_time).to be <= [6 * small_time, 0.25].max
+        # 16 times the input takes 16 times as long when parsing is linear, and 256 times as long
+        # when it is quadratic. We allow 64 times as long, which leaves room for noise both ways.
+        # A tiny small_time is mostly noise, so we always allow 0.05 seconds.
+        expect(large_time).to be <= [64 * small_time, 0.05].max
       end
 
     end
