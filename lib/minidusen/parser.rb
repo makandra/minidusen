@@ -32,8 +32,7 @@ module Minidusen
       private
 
       def parse_string(string)
-        string = string.encode('UTF-8', invalid: :replace, undef: :replace, replace: '')
-        string = remove_null_characters(string)
+        string = clean(string)
         string = limit_size([string]).join
         field_tokens = []
         text_tokens = []
@@ -51,7 +50,7 @@ module Minidusen
       def parse_array(array)
         strings = array.map { |string|
           string.is_a?(String) or raise CannotParse, "Cannot parse an array of #{string.class}"
-          remove_null_characters(string)
+          clean(string)
         }
         # An empty string would add a condition that matches everything, without counting towards the size
         strings = strings.reject(&:empty?)
@@ -80,8 +79,9 @@ module Minidusen
         end
       end
 
-      # PostgreSQL can't store or compare strings with null characters and raises an error.
-      def remove_null_characters(string)
+      # Removes invalid bytes and null characters, which would raise an error in Ruby or in the database
+      def clean(string)
+        string = string.encode('UTF-8', invalid: :replace, undef: :replace, replace: '')
         string.delete("\0")
       end
 

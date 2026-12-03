@@ -93,6 +93,13 @@ describe Minidusen::Parser, 'query syntax' do
         ])
       end
 
+      it 'removes invalid UTF-8 bytes from the strings of an array' do
+        input = ["a\xFFb".dup.force_encoding('UTF-8'), "\xFF".dup.force_encoding('UTF-8')]
+        expect(token_tuples(Minidusen::Parser.parse(input))).to eq([
+          ['text', 'ab', false, false],
+        ])
+      end
+
       it 'removes non-ASCII bytes from a binary String' do
         input = "a\xFFb c:\xFF".b
         expect(token_tuples(Minidusen::Parser.parse(input))).to eq([
