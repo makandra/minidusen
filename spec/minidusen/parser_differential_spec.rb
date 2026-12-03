@@ -10,8 +10,8 @@ describe Minidusen::Parser, 'compared to the reference implementation' do
 
   word_characters = [*'a'..'z', *'A'..'Z', *'0'..'9', '_', '.', '/', '@', '%', "'", 'ä', 'é', '日', '👍']
   phrase_characters = word_characters + [' ', ' ', '-', "\t", "\u00A0"]
-  separators = [' ', '  ', "\t", "\n", "\r\n"]
-  field_names = ['a', 'city', 'file_type', 'Field2']
+  separators = [' ', '  ', "\t", "\n", "\r\n", "\f", "\v"]
+  field_names = ['a', 'city', 'file_type', 'Field2', '_', '9', 'a_very_long_field_name']
 
   def tokens(parser, input)
     parser.parse(input).map do |token|
@@ -39,8 +39,14 @@ describe Minidusen::Parser, 'compared to the reference implementation' do
   it "returns the same tokens for #{query_count} random well-formed queries (seed #{seed})" do
     random = Random.new(seed)
     pick = lambda { |choices| choices[random.rand(choices.size)] }
-    # A word may contain a minus, but must not begin with one
-    word = lambda { pick.call(word_characters) + Array.new(random.rand(0..6)) { pick.call(word_characters + ['-']) }.join }
+    # A word may contain a minus, a colon or a quote, but must not begin with one.
+    # A word with a colon may be a field. We leave out a minus there, because the old parser read it as the
+    # start of an excluded field (foo-x:1) or dropped it from a field value (a:-foo), which we changed on purpose.
+    # We also leave out a quote, which would begin an unclosed phrase as a field value (a:"foo).
+    word = lambda {
+      characters = pick.call(word_characters) + Array.new(random.rand(0..6)) { pick.call(word_characters + ['-', ':', '"']) }.join
+      characters.include?(':') ? characters.delete('-"') : characters
+    }
     phrase = lambda { '"' + Array.new(random.rand(1..8)) { pick.call(phrase_characters) }.join + '"' }
     text = lambda { random.rand < 0.7 ? word.call : phrase.call }
     field = lambda { pick.call(field_names) + ':' + text.call }
