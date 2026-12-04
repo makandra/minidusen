@@ -20,13 +20,22 @@ describe Minidusen, 'query size' do
       expect { Minidusen::Parser.parse('a ' * 64 + 'b') }.to raise_error(Minidusen::QuerySizeExceeded, 'Query has 129 characters, but Minidusen.max_query_size is 128')
     end
 
-    it 'counts the strings of an array together' do
-      expect(Minidusen::Parser.parse(['a' * 64, 'b' * 64]).size).to eq(2)
-      expect { Minidusen::Parser.parse(['a' * 64, 'b' * 65]) }.to raise_error(Minidusen::QuerySizeExceeded)
+    it 'counts the strings of an array together, as if separated by spaces' do
+      expect(Minidusen::Parser.parse(['a' * 64, 'b' * 63]).size).to eq(2)
+      expect { Minidusen::Parser.parse(['a' * 64, 'b' * 64]) }.to raise_error(Minidusen::QuerySizeExceeded, 'Query has 129 characters, but Minidusen.max_query_size is 128')
+    end
+
+    it 'allows no more words in an array than in a query string' do
+      expect(Minidusen::Parser.parse(['a'] * 64).size).to eq(64)
+      expect { Minidusen::Parser.parse(['a'] * 65) }.to raise_error(Minidusen::QuerySizeExceeded)
     end
 
     it 'raises when filtering' do
       expect { UserFilter.new.filter(User, 'a' * 129) }.to raise_error(Minidusen::QuerySizeExceeded)
+    end
+
+    it 'raises when filtering with an array' do
+      expect { UserFilter.new.filter(User, ['a'] * 65) }.to raise_error(Minidusen::QuerySizeExceeded)
     end
 
   end
@@ -47,8 +56,9 @@ describe Minidusen, 'query size' do
     end
 
     it 'keeps the strings of an array that fit, cuts the first string that does not fit and drops the rest' do
-      expect(token_values(Minidusen::Parser.parse(['a' * 100, 'b' * 50, 'c']))).to eq(['a' * 100, 'b' * 28])
-      expect(token_values(Minidusen::Parser.parse(['a' * 128, 'b']))).to eq(['a' * 128])
+      expect(token_values(Minidusen::Parser.parse(['a' * 100, 'b' * 50, 'c']))).to eq(['a' * 100, 'b' * 27])
+      expect(token_values(Minidusen::Parser.parse(['a' * 127, 'b', 'c']))).to eq(['a' * 127])
+      expect(token_values(Minidusen::Parser.parse(['a'] * 65))).to eq(['a'] * 64)
     end
 
     it 'filters with the truncated query' do

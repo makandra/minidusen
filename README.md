@@ -61,7 +61,7 @@ Another limitation of Minidusen is that it only *filters*, but does not *rank*. 
 
 Every word in a query adds a condition that the database checks against every row. On PostgreSQL, long words are expensive, too. So a long query can keep your database busy for a long time.
 
-By default, Minidusen raises `Minidusen::QuerySizeExceeded` for queries longer than 128 characters. When you pass an array of strings, their characters count together. The limit applies to queries passed to a filter or to `Minidusen::Parser.parse`. When you call `where_like` yourself, limit its input yourself. To keep users from running into the error, you can set `maxlength="128"` on your search field.
+By default, Minidusen raises `Minidusen::QuerySizeExceeded` for queries longer than 128 characters. When you pass an array of strings, their characters count together, as if the strings were separated by spaces. The limit applies to queries passed to a filter or to `Minidusen::Parser.parse`. When you call `where_like` yourself, limit its input yourself. To keep users from running into the error, you can set `maxlength="128"` on your search field.
 
 You can change the limit, or cut longer queries instead of raising an error:
 

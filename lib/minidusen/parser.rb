@@ -63,20 +63,23 @@ module Minidusen
         Query.new(tokens)
       end
 
-      # The strings of a query count together. Truncating keeps the strings that fit,
-      # cuts the first string that doesn't fit and drops the rest.
+      # The strings of a query count together, as if separated by spaces like the words of a query string.
+      # Truncating keeps the strings that fit, cuts the first string that doesn't fit and drops the rest.
       def limit_size(strings)
         max_size = Minidusen.max_query_size
-        size = strings.sum(&:size)
+        size = strings.sum(&:size) + [strings.size - 1, 0].max
         return strings if max_size.nil? || size <= max_size
 
         if Minidusen.on_query_size_exceeded == :truncate
           remaining = max_size
-          strings.map { |string|
-            string = string[0, remaining]
-            remaining -= string.size
-            string
-          }.reject(&:empty?)
+          kept = []
+          strings.each do |string|
+            remaining -= 1 if kept.any?
+            break if remaining <= 0
+            kept << string[0, remaining]
+            remaining -= kept.last.size
+          end
+          kept
         else
           raise QuerySizeExceeded, "Query has #{size} characters, but Minidusen.max_query_size is #{max_size}"
         end
