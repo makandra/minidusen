@@ -14,6 +14,12 @@ This project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html
 
 -
 
+## 1.1.1 2026-12-18
+
+### Compatible changes
+
+- Queries longer than `Minidusen.max_query_size` are now cut by default instead of raising `Minidusen::QuerySizeExceeded`. Most queries come from search fields, where searching with the first 128 characters is better than an error page. To raise an error, set `Minidusen.on_query_size_exceeded = :error`.
+
 ## 1.1.0 2026-12-04
 
 ### Breaking changes

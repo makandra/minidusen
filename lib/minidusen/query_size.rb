@@ -23,7 +23,7 @@ module Minidusen
   end
 
   self.max_query_size = 128
-  self.on_query_size_exceeded = :error
+  self.on_query_size_exceeded = :truncate
 
   module QuerySize
     extend self

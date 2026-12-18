@@ -6,7 +6,7 @@ describe Minidusen, 'query size' do
 
   it 'allows queries of up to 128 characters by default' do
     expect(Minidusen.max_query_size).to eq(128)
-    expect(Minidusen.on_query_size_exceeded).to eq(:error)
+    expect(Minidusen.on_query_size_exceeded).to eq(:truncate)
     expect(Minidusen::Parser.parse('a' * 128).size).to eq(1)
   end
 
@@ -15,6 +15,10 @@ describe Minidusen, 'query size' do
   end
 
   describe 'with on_query_size_exceeded = :error' do
+
+    around do |example|
+      with_minidusen_settings(on_query_size_exceeded: :error) { example.run }
+    end
 
     it 'raises Minidusen::QuerySizeExceeded for a longer query' do
       expect { Minidusen::Parser.parse('a ' * 64 + 'b') }.to raise_error(Minidusen::QuerySizeExceeded, 'Query has 129 characters, but Minidusen.max_query_size is 128')
@@ -71,7 +75,7 @@ describe Minidusen, 'query size' do
 
   it 'raises an ArgumentError when on_query_size_exceeded is set to an unknown value' do
     expect { Minidusen.on_query_size_exceeded = 'truncate' }.to raise_error(ArgumentError, 'Minidusen.on_query_size_exceeded must be :error or :truncate, but is "truncate"')
-    expect(Minidusen.on_query_size_exceeded).to eq(:error)
+    expect(Minidusen.on_query_size_exceeded).to eq(:truncate)
   end
 
   it 'ignores empty strings in an array, which would add conditions without counting towards the size' do
